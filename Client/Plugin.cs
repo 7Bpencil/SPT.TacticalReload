@@ -17,7 +17,9 @@ using System.IO;
 using System.Reflection;
 using System.Collections.Generic;
 using UnityEngine;
-using ReloadInternalMagOperation = EFT.Player.FirearmController.ReloadInternalMagOperation;
+using ReloadInternalMagOperation =
+    EFT.Player.FirearmController.AmmoPackReloadInternalBoltOpenOperationClass;
+using AmmoPack = AmmoPackReloadingClass;
 
 namespace SevenBoldPencil.TacticalReload;
 
@@ -125,7 +127,7 @@ public class Patch_ReloadInternalMagOperation_Reset : ModulePatch
 	{
 		// Operations get reused when possible, so we should clean old data too
 
-		if (Plugin.Instance.ShotgunReloads.Remove(__instance.FirearmsAnimator, out var reload))
+		if (Plugin.Instance.ShotgunReloads.Remove(__instance.FirearmsAnimator_0, out var reload))
 		{
 			Plugin.Instance.AssertEqual(__instance, reload.Operation);
 			reload.Dispose();
@@ -143,13 +145,16 @@ public class Patch_ReloadInternalMagOperation_Start : ModulePatch
     [PatchPrefix]
     public static void Prefix(ReloadInternalMagOperation __instance, AmmoPack ammoPack)
 	{
-		var weaponPrefab = __instance.Controller._weaponPrefab;
+		var weaponPrefab = (WeaponPrefab)AccessTools.Field(
+            typeof(EFT.Player.FirearmController),
+            "weaponPrefab_0"
+        ).GetValue(__instance.FirearmController_0);
 		if (!Plugin.Instance.ShotgunInstances.TryGetValue(weaponPrefab, out var shotgunInstanceData))
 		{
 			return;
 		}
 
-		Plugin.Instance.ShotgunReloads.Add(__instance.FirearmsAnimator, new()
+		Plugin.Instance.ShotgunReloads.Add(__instance.FirearmsAnimator_0, new()
 		{
 			ShotgunInstanceData = shotgunInstanceData,
 			Operation = __instance,
@@ -173,31 +178,34 @@ public class Patch_ReloadInternalMagOperation_OnShowAmmo : ModulePatch
 		// So we have to do it ourselves by adding OnShowAmmo event
 		// and switching shell model to the next one on it
 
-		if (Plugin.Instance.ShotgunReloads.TryGetValue(__instance.FirearmsAnimator, out var reload) && Plugin.Instance.AssertEqual(__instance, reload.Operation))
-		{
-			var patronIndicesPerReloadType = reload.ShotgunInstanceData.Data.PatronIndicesPerReloadType;
-			var currentMasteringLevel = __instance.Player.Skills.GetMastering(__instance.Weapon.TemplateId)?.Level ?? 0;
-			var nextReloadType = GetNextReloadType(__instance, patronIndicesPerReloadType, currentMasteringLevel);
-			var patronIndices = patronIndicesPerReloadType[nextReloadType];
-			__instance.Firearms.DestroyAllPatronsInWeapon();
-			for (var i = 0; i < patronIndices.Length; i++)
-			{
-				var patronIndex = patronIndices[i];
-				var patronAmmo = __instance._ammoPack.GetAmmoToReload(__instance.AmmoToLoadIntoMag + i);
-				__instance.Firearms.SetRoundIntoWeapon(patronAmmo, patronIndex);
-			}
-			__instance.FirearmsAnimator.SetMagTypeCurrent(nextReloadType);
-			reload.NextReloadType = nextReloadType;
-		}
+		if (Plugin.Instance.ShotgunReloads.TryGetValue(__instance.FirearmsAnimator_0, out var reload) && Plugin.Instance.AssertEqual(__instance, reload.Operation))
+        {
+            var patronIndicesPerReloadType = reload.ShotgunInstanceData.Data.PatronIndicesPerReloadType;
+            var currentMasteringLevel = __instance.Player_0.Skills.GetMastering(__instance.Weapon_0.TemplateId)?.Level ?? 0;
+            var nextReloadType = GetNextReloadType(__instance, patronIndicesPerReloadType, currentMasteringLevel);
+            var patronIndices = patronIndicesPerReloadType[nextReloadType];
+
+            __instance.WeaponManagerClass.DestroyAllPatronsInWeapon();
+
+            for (var i = 0; i < patronIndices.Length; i++)
+            {
+                var patronIndex = patronIndices[i];
+                var patronAmmo = __instance.AmmoPackReloadingClass.GetAmmoToReload(__instance.Int_0 + i);
+                __instance.WeaponManagerClass.SetRoundIntoWeapon(patronAmmo, patronIndex);
+            }
+
+            __instance.FirearmsAnimator_0.SetMagTypeCurrent(nextReloadType);
+            reload.NextReloadType = nextReloadType;
+        }
 	}
 
 	public static int GetNextReloadType(ReloadInternalMagOperation operation, int[][] patronIndicesPerReloadType, int currentMasteringLevel)
 	{
-		var availableAmmoCount = operation._ammoPack.AmmoCount;
-		var mag = operation.Weapon.GetCurrentMagazine();
-		var magFreeSpace = mag.MaxCount - mag.Count;
-		var ammoToLoadTotal = Math.Min(magFreeSpace, availableAmmoCount);
-		var ammoToLoad = ammoToLoadTotal - operation.AmmoToLoadIntoMag;
+		var availableAmmoCount = operation.AmmoPackReloadingClass.AmmoCount;
+        var mag = operation.Weapon_0.GetCurrentMagazine();
+        var magFreeSpace = mag.MaxCount - mag.Count;
+        var ammoToLoadTotal = Math.Min(magFreeSpace, availableAmmoCount);
+        var ammoToLoad = ammoToLoadTotal - operation.Int_0;
 		var bestAvailableReloadType = Math.Min(patronIndicesPerReloadType.Length - 1, currentMasteringLevel);
 		for (var reloadType = bestAvailableReloadType; reloadType >= 0; reloadType--)
 		{
@@ -221,11 +229,11 @@ public class Patch_ReloadInternalMagOperation_AddAmmoToMag : ModulePatch
     [PatchPrefix]
     public static void Prefix(ReloadInternalMagOperation __instance)
 	{
-		if (Plugin.Instance.ShotgunReloads.TryGetValue(__instance.FirearmsAnimator, out var reload) && Plugin.Instance.AssertEqual(__instance, reload.Operation))
-		{
-			var patronIndices = reload.ShotgunInstanceData.Data.PatronIndicesPerReloadType[reload.NextReloadType];
-			__instance.AmmoToLoadIntoMag += patronIndices.Length - 1;
-		}
+		if (Plugin.Instance.ShotgunReloads.TryGetValue(__instance.FirearmsAnimator_0, out var reload) && Plugin.Instance.AssertEqual(__instance, reload.Operation))
+        {
+            var patronIndices = reload.ShotgunInstanceData.Data.PatronIndicesPerReloadType[reload.NextReloadType];
+            __instance.Int_0 += patronIndices.Length - 1;
+        }
 	}
 }
 
@@ -237,13 +245,13 @@ public class Patch_WeaponPrefab_CacheInternalObjects : ModulePatch
     }
 
     [PatchPrefix]
-    public static void Prefix(WeaponPrefab __instance, bool ____cacheInternalObjectsBeenCalled)
+    public static void Prefix(WeaponPrefab __instance, bool ___bool_4)
 	{
 		// TODO dillema: I need to hook into animator as early as possible,
 		// but theres no Weapon to check what template id this weapon has...
 		// weapon object name looks unique, but probably not
 
-		if (____cacheInternalObjectsBeenCalled)
+		if (___bool_4)
 		{
 			// if true, this weapon has already been patched
 			return;

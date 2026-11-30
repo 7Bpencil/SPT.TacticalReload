@@ -1,5 +1,5 @@
-<Project>
 
+<Project>
   <PropertyGroup>
     <Authors>7Bpencil</Authors>
     <Copyright>Copyright (c) 7Bpencil 2026</Copyright>
@@ -9,7 +9,8 @@
     <Version>$(AssemblyVersion)</Version>
     <LangVersion>latest</LangVersion>
     <Deterministic>true</Deterministic>
-    <SPTPath>..\..\..\SPT41\Escape from Tarkov</SPTPath>
+
+    <SPTPath>D:\_Game\EFT_4.0.13_FIKA\SPT-4.0.13-40087-2891fd4_Client.0.16.9.0.40087</SPTPath>
   </PropertyGroup>
 
   <Target Name="CopyToSPT" AfterTargets="AfterBuild">
@@ -21,5 +22,4 @@
     <Exec Command="mkdir &quot;$(StagePath)&quot;" ContinueOnError="true" />
     <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(StagePath)" />
   </Target>
-
 </Project>

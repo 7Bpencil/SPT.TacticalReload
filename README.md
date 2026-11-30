@@ -1,3 +1,9 @@
+### (WIP)
+
+*This repo is privately used for backporting this mod to SPT 4.0.13 / 4.0.x*
+
+---
+
 Twin loading unlocks on weapon mastery level 2, Quad - on level 3
 
 Video: <https://youtu.be/CrZBKCG47AY>
