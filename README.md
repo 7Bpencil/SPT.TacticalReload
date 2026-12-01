@@ -1,6 +1,6 @@
-### (WIP)
+*This repo is used for backporting this mod to SPT 4.0.13 / 4.0.x*
 
-*This repo is privately used for backporting this mod to SPT 4.0.13 / 4.0.x*
+If you are running SPT 4.1.x, just head to [Original Mod Github Page](https://github.com/7Bpencil/SPT.TacticalReload)
 
 ---
 
