@@ -18,7 +18,8 @@ using System.Reflection;
 using System.Collections.Generic;
 using UnityEngine;
 using ReloadInternalMagOperation =
-    EFT.Player.FirearmController.AmmoPackReloadInternalBoltOpenOperationClass;
+    EFT.Player.FirearmController.AmmoPackReloadInternalOneChamberOperationClass;
+    // EFT.Player.FirearmController.AmmoPackReloadInternalBoltOpenOperationClass;
 using AmmoPack = AmmoPackReloadingClass;
 
 namespace SevenBoldPencil.TacticalReload;
@@ -73,6 +74,9 @@ public class Plugin : BaseUnityPlugin
 		new Patch_ReloadInternalMagOperation_Start().Enable();
 		new Patch_ReloadInternalMagOperation_OnShowAmmo().Enable();
 		new Patch_ReloadInternalMagOperation_AddAmmoToMag().Enable();
+        
+        // temporary test patch for fika
+        // new Patch_AmmoPackReloadOperation_Start().Enable();
 
 		var assemblyPath = Assembly.GetExecutingAssembly().Location;
         var assemblyDir = Path.GetDirectoryName(assemblyPath);
@@ -115,6 +119,43 @@ public class Plugin : BaseUnityPlugin
 	}
 }
 
+// temporary test patch for fika
+// public class Patch_AmmoPackReloadOperation_Start : ModulePatch
+// {
+//     protected override MethodBase GetTargetMethod()
+//     {
+//         return AccessTools.Method(
+//             typeof(EFT.Player.FirearmController.AmmoPackReloadOperationClass),
+//             nameof(EFT.Player.FirearmController.AmmoPackReloadOperationClass.Start),
+//             [typeof(AmmoPack), typeof(Callback)]
+//         );
+//     }
+
+
+//     [PatchPrefix]
+//     public static void Prefix(object __instance)
+//     {
+//         var field = AccessTools.Field(
+//             __instance.GetType(),
+//             "FirearmController_0"
+//         );
+
+//         var controller = field?.GetValue(__instance)
+//             as EFT.Player.FirearmController;
+
+//         var weaponPrefab = controller == null
+//             ? null
+//             : (WeaponPrefab)AccessTools.Field(
+//                 typeof(EFT.Player.FirearmController),
+//                 "weaponPrefab_0"
+//             ).GetValue(controller);
+
+//         Plugin.Instance.LoggerInstance.LogInfo(
+//             $"[TacticalReload] Parent Start: type={__instance.GetType().FullName}, prefab={weaponPrefab?._objectInstance?.name ?? "null"}"
+//         );
+//     }
+// }
+
 public class Patch_ReloadInternalMagOperation_Reset : ModulePatch
 {
     protected override MethodBase GetTargetMethod()
@@ -139,34 +180,62 @@ public class Patch_ReloadInternalMagOperation_Start : ModulePatch
 {
     protected override MethodBase GetTargetMethod()
     {
-        return AccessTools.Method(typeof(ReloadInternalMagOperation), nameof(ReloadInternalMagOperation.Start), [typeof(AmmoPack), typeof(Callback)]);
+        var method = AccessTools.Method(
+            typeof(ReloadInternalMagOperation),
+            nameof(ReloadInternalMagOperation.Start),
+            [typeof(AmmoPack), typeof(Callback)]
+        );
+
+        // Plugin.Instance.LoggerInstance.LogInfo(
+        // $"[TacticalReload] Start target: {method?.DeclaringType?.FullName} :: {method}"
+        // );
+
+        return method;
     }
 
     [PatchPrefix]
     public static void Prefix(ReloadInternalMagOperation __instance, AmmoPack ammoPack)
-	{
-		var weaponPrefab = (WeaponPrefab)AccessTools.Field(
+    {
+        var weaponPrefab = (WeaponPrefab)AccessTools.Field(
             typeof(EFT.Player.FirearmController),
             "weaponPrefab_0"
         ).GetValue(__instance.FirearmController_0);
-		if (!Plugin.Instance.ShotgunInstances.TryGetValue(weaponPrefab, out var shotgunInstanceData))
-		{
-			return;
-		}
 
-		Plugin.Instance.ShotgunReloads.Add(__instance.FirearmsAnimator_0, new()
-		{
-			ShotgunInstanceData = shotgunInstanceData,
-			Operation = __instance,
-		});
-	}
+        Plugin.Instance.LoggerInstance.LogInfo(
+            $"[TacticalReload] Reload Start: prefab={weaponPrefab?._objectInstance?.name ?? "null"}, instances={Plugin.Instance.ShotgunInstances.Count}"
+        );
+
+        if (!Plugin.Instance.ShotgunInstances.TryGetValue(weaponPrefab, out var shotgunInstanceData))
+            return;
+
+        Plugin.Instance.ShotgunReloads.Add(__instance.FirearmsAnimator_0, new()
+        {
+            ShotgunInstanceData = shotgunInstanceData,
+            Operation = __instance,
+        });
+
+        Plugin.Instance.LoggerInstance.LogInfo(
+            "[TacticalReload] Shotgun reload registered"
+        );
+    }
 }
 
 public class Patch_ReloadInternalMagOperation_OnShowAmmo : ModulePatch
 {
     protected override MethodBase GetTargetMethod()
     {
-        return AccessTools.Method(typeof(ReloadInternalMagOperation), nameof(ReloadInternalMagOperation.OnShowAmmo));
+        // return AccessTools.Method(typeof(ReloadInternalMagOperation), nameof(ReloadInternalMagOperation.OnShowAmmo));
+        var method = AccessTools.Method(
+            typeof(EFT.Player.FirearmController.GClass2013),
+            "OnShowAmmo",
+            [typeof(bool)]
+        );
+
+        // Plugin.Instance.LoggerInstance.LogInfo(
+        //     $"[TacticalReload] OnShowAmmo target: {method?.DeclaringType?.FullName} :: {method}"
+        // );
+
+        return method;
     }
 
     [PatchPrefix]
@@ -246,41 +315,42 @@ public class Patch_WeaponPrefab_CacheInternalObjects : ModulePatch
 
     [PatchPrefix]
     public static void Prefix(WeaponPrefab __instance, bool ___bool_4)
-	{
-		// TODO dillema: I need to hook into animator as early as possible,
-		// but theres no Weapon to check what template id this weapon has...
-		// weapon object name looks unique, but probably not
+    {
+        if (___bool_4 || !__instance._objectInstance)
+            return;
 
-		if (___bool_4)
-		{
-			// if true, this weapon has already been patched
-			return;
-		}
-		if (!__instance._objectInstance)
-		{
-			return;
-		}
+        var name = __instance._objectInstance.name;
 
-		if (Plugin.Instance.Shotguns.TryGetValue(__instance._objectInstance.name, out var shotgunData))
-		{
-			var animator = __instance._objectInstance.GetComponent<Animator>();
-			animator.runtimeAnimatorController = shotgunData.AnimatorController;
+        Plugin.Instance.LoggerInstance.LogInfo(
+            $"[TacticalReload] CacheInternalObjects: {name}"
+        );
 
-			var bonesRoot = __instance._objectInstance.transform;
-			var originalPatronBone = bonesRoot.Find(shotgunData.OriginalPatronBonePath);
-			var patronBonesParent = originalPatronBone.parent;
+        if (!Plugin.Instance.Shotguns.TryGetValue(name, out var shotgunData))
+            return;
 
-			foreach (var boneName in shotgunData.ExtraPatronBoneNames)
-			{
-				GetOrCreateExtraBone(boneName, patronBonesParent, originalPatronBone);
-			}
+        Plugin.Instance.LoggerInstance.LogInfo(
+            $"[TacticalReload] Shotgun matched: {name}"
+        );
 
-			Plugin.Instance.ShotgunInstances.Add(__instance, new()
-			{
-				Data = shotgunData,
-			});
-		}
-	}
+        var animator = __instance._objectInstance.GetComponent<Animator>();
+        animator.runtimeAnimatorController = shotgunData.AnimatorController;
+
+        var bonesRoot = __instance._objectInstance.transform;
+        var originalPatronBone = bonesRoot.Find(shotgunData.OriginalPatronBonePath);
+        var patronBonesParent = originalPatronBone.parent;
+
+        foreach (var boneName in shotgunData.ExtraPatronBoneNames)
+            GetOrCreateExtraBone(boneName, patronBonesParent, originalPatronBone);
+
+        Plugin.Instance.ShotgunInstances.Add(__instance, new()
+        {
+            Data = shotgunData,
+        });
+
+        Plugin.Instance.LoggerInstance.LogInfo(
+            $"[TacticalReload] Shotgun instance registered: {name}"
+        );
+    }
 
 	public static Transform GetOrCreateExtraBone(string boneName, Transform boneParent, Transform originalBone)
 	{
