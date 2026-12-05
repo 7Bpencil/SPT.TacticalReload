@@ -6,6 +6,7 @@
 //
 
 using BepInEx;
+using BepInEx.Configuration;
 using BepInEx.Logging;
 using Comfort.Common;
 using EFT.AssetsManager;
@@ -54,6 +55,8 @@ public class Plugin : BaseUnityPlugin
 
 	public ManualLogSource LoggerInstance;
 
+    public ConfigEntry<bool> IgnoreWeaponMasteringLevel;
+
 	public Dictionary<string, ShotgunData> Shotguns = new();
 	public Dictionary<WeaponPrefab, ShotgunInstanceData> ShotgunInstances = new();
 	public Dictionary<FirearmsAnimator, ShotgunReloadData> ShotgunReloads = new();
@@ -63,6 +66,8 @@ public class Plugin : BaseUnityPlugin
 		Instance = this;
 
 		LoggerInstance = Logger;
+
+		IgnoreWeaponMasteringLevel = Config.Bind<bool>("Main", "Ignore weapon mastering level", false);
 
 		new Patch_WeaponPrefab_CacheInternalObjects().Enable();
 		new Patch_AssetPoolObject_OnDestroy().Enable();
@@ -176,8 +181,7 @@ public class Patch_ReloadInternalMagOperation_OnShowAmmo : ModulePatch
 		if (Plugin.Instance.ShotgunReloads.TryGetValue(__instance.FirearmsAnimator, out var reload) && Plugin.Instance.AssertEqual(__instance, reload.Operation))
 		{
 			var patronIndicesPerReloadType = reload.ShotgunInstanceData.Data.PatronIndicesPerReloadType;
-			var currentMasteringLevel = __instance.Player.Skills.GetMastering(__instance.Weapon.TemplateId)?.Level ?? 0;
-			var nextReloadType = GetNextReloadType(__instance, patronIndicesPerReloadType, currentMasteringLevel);
+			var nextReloadType = GetNextReloadType(__instance, patronIndicesPerReloadType);
 			var patronIndices = patronIndicesPerReloadType[nextReloadType];
 			__instance.Firearms.DestroyAllPatronsInWeapon();
 			for (var i = 0; i < patronIndices.Length; i++)
@@ -191,8 +195,9 @@ public class Patch_ReloadInternalMagOperation_OnShowAmmo : ModulePatch
 		}
 	}
 
-	public static int GetNextReloadType(ReloadInternalMagOperation operation, int[][] patronIndicesPerReloadType, int currentMasteringLevel)
+	public static int GetNextReloadType(ReloadInternalMagOperation operation, int[][] patronIndicesPerReloadType)
 	{
+		var currentMasteringLevel = GetMasteringLevel(operation);
 		var availableAmmoCount = operation._ammoPack.AmmoCount;
 		var mag = operation.Weapon.GetCurrentMagazine();
 		var magFreeSpace = mag.MaxCount - mag.Count;
@@ -208,6 +213,18 @@ public class Patch_ReloadInternalMagOperation_OnShowAmmo : ModulePatch
 			}
 		}
 		return 0;
+	}
+
+	public static int GetMasteringLevel(ReloadInternalMagOperation operation)
+	{
+		if (Plugin.Instance.IgnoreWeaponMasteringLevel.Value)
+		{
+			return 2;
+		}
+		else
+		{
+			return operation.Player.Skills.GetMastering(operation.Weapon.TemplateId)?.Level ?? 0;
+		}
 	}
 }
 
