@@ -22,6 +22,12 @@ using ReloadInternalMagOperation = EFT.Player.FirearmController.ReloadInternalMa
 
 namespace SevenBoldPencil.TacticalReload;
 
+public readonly record struct WeaponName
+(
+	string ContainerName,
+	string PrefabName
+);
+
 public class ShotgunData : IDisposable
 {
 	public RuntimeAnimatorController AnimatorController;
@@ -57,7 +63,7 @@ public class Plugin : BaseUnityPlugin
 
     public ConfigEntry<bool> IgnoreWeaponMasteringLevel;
 
-	public Dictionary<string, ShotgunData> Shotguns = new();
+	public Dictionary<WeaponName, ShotgunData> Shotguns = new();
 	public Dictionary<WeaponPrefab, ShotgunInstanceData> ShotgunInstances = new();
 	public Dictionary<FirearmsAnimator, ShotgunReloadData> ShotgunReloads = new();
 
@@ -83,9 +89,11 @@ public class Plugin : BaseUnityPlugin
 			var bundleName = "7b_benelli.bundle";
 			var controllerPath = "Assets/BundleDumps/weapon_benelli_m3_s90_12g_container/Content/Weapons/m3s90/weapon_benelli_m3_s90_12g.controller";
 			var prefabName = "weapon_benelli_m3_s90_12g_model.generated";
+			var containerName = "weapon_benelli_m3_s90_12g_container";
+			var weaponName = new WeaponName(containerName + "(Clone)", prefabName + "(Clone)");
 			var bundlePath = Path.Combine(assemblyDir, "data", bundleName);
 			var bundle = AssetBundle.LoadFromFile(bundlePath);
-			Shotguns[prefabName + "(Clone)"] = new()
+			Shotguns[weaponName] = new()
 			{
 				AnimatorController = bundle.LoadAsset<RuntimeAnimatorController>(controllerPath),
 				OriginalPatronBonePath = "Weapon_root/Weapon_root_anim/weapon/patron_in_weapon",
@@ -270,7 +278,8 @@ public class Patch_WeaponPrefab_CacheInternalObjects : ModulePatch
 			return;
 		}
 
-		if (Plugin.Instance.Shotguns.TryGetValue(__instance._objectInstance.name, out var shotgunData))
+		var weaponName = new WeaponName(__instance.name, __instance._objectInstance.name);
+		if (Plugin.Instance.Shotguns.TryGetValue(weaponName, out var shotgunData))
 		{
 			var animator = __instance._objectInstance.GetComponent<Animator>();
 			animator.runtimeAnimatorController = shotgunData.AnimatorController;
