@@ -12,6 +12,8 @@ using Comfort.Common;
 using EFT.AssetsManager;
 using EFT.InventoryLogic;
 using HarmonyLib;
+using SPT.Common.Http;
+using SPT.Common.Utils;
 using SPT.Reflection.Patching;
 using System;
 using System.IO;
@@ -21,6 +23,16 @@ using UnityEngine;
 using ReloadInternalMagOperation = EFT.Player.FirearmController.ReloadInternalMagOperation;
 
 namespace SevenBoldPencil.TacticalReload;
+
+public class ServerModsResponse
+{
+	public Dictionary<string, ServerModMetadata> Response;
+}
+
+public class ServerModMetadata
+{
+	public string ModGuid;
+}
 
 public readonly record struct WeaponName
 (
@@ -83,36 +95,76 @@ public class Plugin : BaseUnityPlugin
 		new Patch_ReloadInternalMagOperation_OnShowAmmo().Enable();
 		new Patch_ReloadInternalMagOperation_AddAmmoToMag().Enable();
 
+        var serverMods = GetServerMods();
+
 		var assemblyPath = Assembly.GetExecutingAssembly().Location;
         var assemblyDir = Path.GetDirectoryName(assemblyPath);
 		{
 			var bundleName = "7b_benelli.bundle";
-			var controllerPath = "Assets/BundleDumps/weapon_benelli_m3_s90_12g_container/Content/Weapons/m3s90/weapon_benelli_m3_s90_12g.controller";
-			var prefabName = "weapon_benelli_m3_s90_12g_model.generated";
-			var containerName = "weapon_benelli_m3_s90_12g_container";
-			var weaponName = new WeaponName(containerName + "(Clone)", prefabName + "(Clone)");
 			var bundlePath = Path.Combine(assemblyDir, "data", bundleName);
 			var bundle = AssetBundle.LoadFromFile(bundlePath);
-			Shotguns[weaponName] = new()
+			var controllerPath = "Assets/BundleDumps/weapon_benelli_m3_s90_12g_container/Content/Weapons/m3s90/weapon_benelli_m3_s90_12g.controller";
+			var animatorController = bundle.LoadAsset<RuntimeAnimatorController>(controllerPath);
+
 			{
-				AnimatorController = bundle.LoadAsset<RuntimeAnimatorController>(controllerPath),
-				OriginalPatronBonePath = "Weapon_root/Weapon_root_anim/weapon/patron_in_weapon",
-				ExtraPatronBoneNames =
-				[
-					"patron_in_weapon_002",
-					"patron_in_weapon_003",
-					"patron_in_weapon_004",
-					"patron_in_weapon_005",
-				],
-				PatronIndicesPerReloadType =
-				[
-					[0],
-					[0, 1],
-					[2, 3, 0, 1],
-				]
-			};
+				// vanilla Benelli M3
+
+				CreateBenelliM3("weapon_benelli_m3_s90_12g_container", "weapon_benelli_m3_s90_12g_model.generated", animatorController);
+			}
+			if (serverMods.Contains("com.wtt.franchispas12"))
+			{
+				// theres no difference between Eco SPAS 12 and vanilla Benelli M3 controllers
+
+				CreateBenelliM3("weapon_benelli_m3_s90_12g_container", "SPAS12", animatorController);
+			}
+			if (serverMods.Contains("com.wtt.legends"))
+			{
+				// the only differences between WTT Legends Benelli M4 and vanilla Benelli M3 controllers are:
+				// - default FireMode value is 5 instead of 0
+				// - SA FIRE state Speed is 6 instead of 5
+
+				var controllerPathM4 = "Assets/BundleDumps/weapon_benelli_m3_s90_12g_container/Content/Weapons/m3s90/weapon_benelli_m3_s90_12g_WTT_Legends_M4.controller";
+				var animatorControllerM4 = bundle.LoadAsset<RuntimeAnimatorController>(controllerPathM4);
+				CreateBenelliM3("weapon_benelli_m3_s90_12g_container", "M4", animatorControllerM4);
+			}
+
 			bundle.Unload(false);
 		}
+	}
+
+	public HashSet<string> GetServerMods()
+	{
+        var presentModsJson = RequestHandler.GetJson("/launcher/v2/mods");
+        var presentMods = Json.Deserialize<ServerModsResponse>(presentModsJson).Response;
+		var result = new HashSet<string>(presentMods.Count);
+		foreach (var mod in presentMods.Values)
+		{
+			result.Add(mod.ModGuid);
+		}
+		return result;
+	}
+
+	public void CreateBenelliM3(string containerName, string prefabName, RuntimeAnimatorController animatorController)
+	{
+		var weaponName = new WeaponName(containerName + "(Clone)", prefabName + "(Clone)");
+		Shotguns[weaponName] = new()
+		{
+			AnimatorController = animatorController,
+			OriginalPatronBonePath = "Weapon_root/Weapon_root_anim/weapon/patron_in_weapon",
+			ExtraPatronBoneNames =
+			[
+				"patron_in_weapon_002",
+				"patron_in_weapon_003",
+				"patron_in_weapon_004",
+				"patron_in_weapon_005",
+			],
+			PatronIndicesPerReloadType =
+			[
+				[0],
+				[0, 1],
+				[2, 3, 0, 1],
+			]
+		};
 	}
 
 	public bool AssertEqual(ReloadInternalMagOperation a, ReloadInternalMagOperation b)
