@@ -61,7 +61,7 @@ public class Plugin : BaseUnityPlugin
 
 	public ManualLogSource LoggerInstance;
 
-    public ConfigEntry<bool> IgnoreWeaponMasteringLevel;
+    public ConfigEntry<bool> DisableWeaponMasteryRequirement;
 
 	public Dictionary<WeaponName, ShotgunData> Shotguns = new();
 	public Dictionary<WeaponPrefab, ShotgunInstanceData> ShotgunInstances = new();
@@ -73,7 +73,7 @@ public class Plugin : BaseUnityPlugin
 
 		LoggerInstance = Logger;
 
-		IgnoreWeaponMasteringLevel = Config.Bind<bool>("Main", "Ignore weapon mastering level", false);
+		DisableWeaponMasteryRequirement = Config.Bind<bool>("Main", "Disable weapon mastery requirement", false);
 
 		new Patch_WeaponPrefab_CacheInternalObjects().Enable();
 		new Patch_AssetPoolObject_OnDestroy().Enable();
@@ -225,7 +225,7 @@ public class Patch_ReloadInternalMagOperation_OnShowAmmo : ModulePatch
 
 	public static int GetMasteringLevel(ReloadInternalMagOperation operation)
 	{
-		if (Plugin.Instance.IgnoreWeaponMasteringLevel.Value)
+		if (Plugin.Instance.DisableWeaponMasteryRequirement.Value)
 		{
 			return 2;
 		}
