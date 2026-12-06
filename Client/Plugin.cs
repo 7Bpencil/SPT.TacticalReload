@@ -119,7 +119,7 @@ public class Plugin : BaseUnityPlugin
 			}
 			if (serverMods.Contains("com.wtt.legends"))
 			{
-				// the only differences between WTT Legends Benelli M4 and vanilla Benelli M3 controllers are:
+				// the only differences between WTT-Legends Benelli M4 and vanilla Benelli M3 controllers are:
 				// - default FireMode value is 5 instead of 0
 				// - SA FIRE state Speed is 6 instead of 5
 
